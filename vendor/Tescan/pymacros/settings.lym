@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>Tescan toolbox settings</description>
+ <version/>
+ <category>pymacros</category>
+ <prolog/>
+ <epilog/>
+ <doc/>
+ <autorun>false</autorun>
+ <autorun-early>false</autorun-early>
+ <shortcut/>
+ <show-in-menu>true</show-in-menu>
+ <group-name/>
+ <menu-path>file_menu.setup</menu-path>
+ <interpreter>python</interpreter>
+ <dsl-interpreter-name/>
+ <text># Tescan EBL add-on for KLayout GDSII editor
+# Copyright (C) 2019-2021 Tescan Brno s.r.o.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is free software:
+# you can redistribute it and/or modify it under the terms of the GNU
+# General Public License as published by the Free Software Foundation,
+# either version 3 of the License, or (at your option) any later
+# version.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is distributed in
+# the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+# even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+# PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Tescan EBL kit add-on for KLayout GDSII editor. If not,
+# see &lt;https://www.gnu.org/licenses/&gt;.
+
+import os
+from pya import QFile, QFileInfo, QIODevice, QFormBuilder, Application, QMessageBox
+
+
+thisScript = os.path.realpath(__file__)
+# build ui
+ui_file = QFile(QFileInfo(thisScript).dir().filePath("../ui/settings.ui"))
+ui_file.open(QIODevice.ReadOnly)
+form = QFormBuilder().load(ui_file, Application.instance().main_window())
+ui_file.close()
+# load settings
+if Application.instance().get_config("tescan-layers") != "false":
+    layer = True
+    form.layer.setChecked(True)
+else:
+    layer = False
+if Application.instance().get_config("tescan-toolbar") != "false":
+    toolbar = True
+    form.toolbar.setChecked(True)
+else:
+    toolbar = False
+if form.exec_():
+    if form.layer.isChecked():
+         Application.instance().set_config("tescan-layers", "true")
+    else:
+        Application.instance().set_config("tescan-layers", "false")
+    if form.toolbar.isChecked():
+         Application.instance().set_config("tescan-toolbar", "true")
+    else:
+        Application.instance().set_config("tescan-toolbar", "false")
+    if layer != form.layer.isChecked() or toolbar != form.toolbar.isChecked():
+        QMessageBox.information(form, "Settings update", "In order to activate new settings, please restart KLayout.")
+form.setParent(None)
+del form
+</text>
+</klayout-macro>

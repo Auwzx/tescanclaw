@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>Assign exp. factors</description>
+ <version/>
+ <category>pymacros</category>
+ <prolog/>
+ <epilog/>
+ <doc/>
+ <autorun>false</autorun>
+ <autorun-early>false</autorun-early>
+ <shortcut/>
+ <show-in-menu>true</show-in-menu>
+ <group-name/>
+ <menu-path>edit_menu.selection_menu.separate+</menu-path>
+ <interpreter>python</interpreter>
+ <dsl-interpreter-name/>
+ <text># Tescan EBL add-on for KLayout GDSII editor
+# Copyright (C) 2019-2021 Tescan Brno s.r.o.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is free software:
+# you can redistribute it and/or modify it under the terms of the GNU
+# General Public License as published by the Free Software Foundation,
+# either version 3 of the License, or (at your option) any later
+# version.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is distributed in
+# the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+# even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+# PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Tescan EBL kit add-on for KLayout GDSII editor. If not,
+# see &lt;https://www.gnu.org/licenses/&gt;.
+
+from pya import Application, QFile, QIODevice, QFormBuilder, QFileInfo
+import os
+from tescanformat import *
+
+
+def sortKeyRows(item):
+    if not item.is_cell_inst():
+        bbox = item.shape.bbox()
+    else:
+        bbox = item.inst.bbox()
+    return bbox.center().x, bbox.center().y
+
+def sortKeyColumns(item):
+    if not item.is_cell_inst():
+        bbox = item.shape.bbox()
+    else:
+        bbox = item.inst().bbox()
+    return bbox.center().y, bbox.center().x
+    
+def setExp(item, value):
+    if value != 1.0:
+        item.set_property(EXP_FACTOR, str(value))
+    else:
+        item.delete_property(EXP_FACTOR)
+
+view = Application.instance().main_window().current_view()
+thisScript = os.path.realpath(__file__)
+if view:
+    layout = view.active_cellview().layout()
+    selection = view.object_selection
+    print(len(selection))
+    if len(selection):
+        ui_file = QFile(QFileInfo(thisScript).dir().filePath("../ui/assignExp.ui"))
+        ui_file.open(QIODevice.ReadOnly)
+        form = QFormBuilder().load(ui_file, Application.instance().main_window())
+        ui_file.close()
+        form.number.setText(str(len(selection)))
+        if form.exec_():
+            if form.order.currentIndex == 0:
+                selection = sorted(selection, key=sortKeyColumns)
+            else:
+                selection = sorted(selection, key=sortKeyRows)
+            min = form.start.value
+            max = form.end.value
+            if len(selection)-1 != 0:
+                step = (max - min)/(len(selection)-1)
+            else:
+                step = 0
+            view.transaction("Assign exp. factors")
+            # according to documentation these call are breaking iterators, so copy to our structure
+            affectedShapes = []
+            for object in selection:
+                if object.is_cell_inst():
+                    affectedShapes.append(object.inst())
+                else:
+                    affectedShapes.append(object.shape)
+            for i, item in enumerate(affectedShapes):
+                setExp(item, min+i*step)
+            view.commit()
+        form.setParent(None)
+        del form
+</text>
+</klayout-macro>

@@ -1,0 +1,12 @@
+interface:
+  display_name: "TescanClaw"
+  short_description: "Build and validate Tescan EBL electrode layouts"
+  default_prompt: "Use $tescanclaw to design and validate a Tescan EBL electrode layout in KLayoutClaw."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "klayoutclaw"
+      description: "KLayoutClaw MCP server"
+      transport: "streamable_http"
+      url: "http://127.0.0.1:8765/mcp"

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>Exposure properties</description>
+ <version/>
+ <category/>
+ <prolog/>
+ <epilog/>
+ <doc/>
+ <autorun>false</autorun>
+ <autorun-early>false</autorun-early>
+ <shortcut/>
+ <show-in-menu>true</show-in-menu>
+ <group-name/>
+ <menu-path>edit_menu.cpc_group</menu-path>
+ <interpreter>python</interpreter>
+ <dsl-interpreter-name/>
+ <text># Tescan EBL add-on for KLayout GDSII editor
+# Copyright (C) 2019-2021 Tescan Brno s.r.o.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is free software:
+# you can redistribute it and/or modify it under the terms of the GNU
+# General Public License as published by the Free Software Foundation,
+# either version 3 of the License, or (at your option) any later
+# version.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is distributed in
+# the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+# even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+# PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Tescan EBL kit add-on for KLayout GDSII editor. If not,
+# see &lt;https://www.gnu.org/licenses/&gt;.
+
+from pya import *
+import os
+from circle import Circle
+from pie import Pie
+from annulus import Annulus
+from tescanformat import *
+
+
+view = Application.instance().main_window().current_view()
+thisScript = os.path.realpath(__file__)
+if view:
+    layout = view.active_cellview().layout()
+    selection = view.object_selection
+    if len(selection):
+        # create keys
+        # build ui
+        ui_file = QFile(QFileInfo(thisScript).dir().filePath("../ui/propertiesEdit.ui"))
+        ui_file.open(QIODevice.ReadOnly)
+        form = QFormBuilder().load(ui_file, Application.instance().main_window())
+        ui_file.close()
+        if not layout.is_editable():
+            form.expL.setEnabled(False)
+            form.exp.setEnabled(False)
+            form.settlingL.setEnabled(False)
+            form.settling.setEnabled(False)
+            form.angleL.setEnabled(False)
+            form.angle.setEnabled(False)
+        form.angle.setHidden(True)
+        form.angleL.setHidden(True)
+        # set values
+        for object in selection:
+            if not object.is_cell_inst():
+                if object.shape.property(EXP_FACTOR):
+                    form.exp.setValue(float(object.shape.property(EXP_FACTOR)))
+                if object.shape.property(SETTLING_FACTOR):
+                    form.settling.setValue(float(object.shape.property(SETTLING_FACTOR)))
+                if object.shape.is_path():
+                    path = object.shape.path
+                    if path.width == 0:
+                        continue
+                form.angle.setHidden(False)
+                form.angleL.setHidden(False)
+                if object.shape.property(SC_ANGLE):
+                    form.angle.setValue(float(object.shape.property(SC_ANGLE)))
+            else:
+                if object.inst().property(EXP_FACTOR):
+                    form.exp.setValue(float(object.inst().property(EXP_FACTOR)))
+                if object.inst().property(SETTLING_FACTOR):
+                    form.settling.setValue(float(object.inst().property(SETTLING_FACTOR)))
+        # show form
+        if form.exec_() and layout.is_editable():
+            selection = view.object_selection
+            affectedShapes = []
+            affectedInstances = []
+            view.transaction("Modify object exposure properties")
+            # according to documentation these call are breaking iterators, so copy to our structure
+            for object in selection:
+                if object.is_cell_inst():
+                    affectedInstances.append(object.inst())
+                else:
+                    affectedShapes.append(object.shape)
+            for shape in affectedShapes:
+                if shape.is_path():
+                  path = shape.path
+                else:
+                  path = None
+                if form.exp.value != 1.0:
+                    shape.set_property(EXP_FACTOR, str(form.exp.value))
+                else:
+                    shape.delete_property(EXP_FACTOR)
+                if form.settling.value != 1.0:
+                    shape.set_property(SETTLING_FACTOR, str(form.settling.value))
+                else:
+                    shape.delete_property(SETTLING_FACTOR)
+                if path:
+                    if path.width == 0:
+                        continue
+                if form.angle.value != 0.0:
+                    shape.set_property(SC_ANGLE, str(form.angle.value))
+                else:
+                    shape.delete_property(SC_ANGLE)
+            for instance in affectedInstances:
+                if form.exp.value != 1.0:
+                    instance.set_property(EXP_FACTOR, str(form.exp.value))
+                else:
+                    instance.delete_property(EXP_FACTOR)
+                if form.settling.value != 1.0:
+                    instance.set_property(SETTLING_FACTOR, str(form.settling.value))
+                else:
+                    instance.delete_property(SETTLING_FACTOR)
+            view.commit()
+        form.setParent(None)
+        del form</text>
+</klayout-macro>

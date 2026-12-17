@@ -1,0 +1,14 @@
+/.runtime/
+/work/
+/dist/
+__pycache__/
+*.py[cod]
+*.gds
+*.GDS
+*.oas
+*.log
+.venv/
+.env
+*.bak
+.DS_Store
+Thumbs.db

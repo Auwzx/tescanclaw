@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>Init menus for package</description>
+ <version/>
+ <category>pymacros</category>
+ <prolog/>
+ <epilog/>
+ <doc/>
+ <autorun>true</autorun>
+ <autorun-early>false</autorun-early>
+ <shortcut/>
+ <show-in-menu>false</show-in-menu>
+ <group-name/>
+ <menu-path/>
+ <interpreter>python</interpreter>
+ <dsl-interpreter-name/>
+ <text># Tescan EBL add-on for KLayout GDSII editor
+# Copyright (C) 2019-2021 Tescan Brno s.r.o.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is free software:
+# you can redistribute it and/or modify it under the terms of the GNU
+# General Public License as published by the Free Software Foundation,
+# either version 3 of the License, or (at your option) any later
+# version.
+#
+# Tescan EBL kit add-on for KLayout GDSII editor is distributed in
+# the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+# even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+# PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Tescan EBL kit add-on for KLayout GDSII editor. If not,
+# see &lt;https://www.gnu.org/licenses/&gt;.
+
+import pya, os
+from circle import Circle
+from pie import Pie
+from annulus import Annulus
+from origin import Origin
+from exposure import Exposure
+from binaryImage import BinaryImage
+from grayImage import GrayImage
+from circlePlugin import CirclePluginFactory
+from piePlugin import PiePluginFactory
+from annulusPlugin import AnnulusPluginFactory
+from originPlugin import OriginPluginFactory
+from exposurePlugin import ExposurePluginFactory
+from dotPlugin import DotPluginFactory
+from bitmapPlugin import BitmapPluginFactory
+from layerManagement import *
+
+
+class TescanLib(pya.Library):
+    def __init__(self):    
+        self.description = "Tescan special shapes"        
+        self.layout().register_pcell("Circle", Circle())
+        self.layout().register_pcell("Pie", Pie())
+        self.layout().register_pcell("Annulus", Annulus())
+        self.layout().register_pcell("Origin", Origin())
+        self.layout().register_pcell("Exposure", Exposure())
+        self.layout().register_pcell("Binary Image", BinaryImage())
+        self.layout().register_pcell("Grayscale Image", GrayImage())
+        self.register("Tescan")
+ 
+def addText():
+    addPCell("Basic", "TEXT")
+
+def addPCell(lib, name):
+    app = pya.Application.instance()
+    mw = app.main_window()
+    mw.cancel()
+    app.set_config("edit-inst-cell-name", name)
+    app.set_config("edit-inst-lib-name", lib)
+    action = mw.menu().action("edit_menu.mode_menu.instance")
+    action.trigger()
+
+#register PCells
+lib = TescanLib()
+
+#menu handler
+menu = pya.Application.instance().main_window().menu()
+
+#toolbar
+if pya.Application.instance().get_config("tescan-toolbar") != "false":
+    #exp. prop.
+    actionProperties = pya.Action()
+    actionProperties.on_triggered = expProp
+    actionProperties.icon = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../icons/properties.png")
+    actionProperties.title = "Exp. prop."
+    menu.insert_item("@toolbar.end_modes", "tesProp", actionProperties)
+    if pya.Application.instance().is_editable():
+        #register plugins
+        CirclePluginFactory()
+        PiePluginFactory()
+        AnnulusPluginFactory()
+        OriginPluginFactory()
+        ExposurePluginFactory()
+        DotPluginFactory()
+        BitmapPluginFactory()
+        #text item
+        menu.delete_item("@toolbar.text")
+        actionText = pya.Action()
+        actionText.on_triggered = addText
+        actionText.icon = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../icons/text.png")
+        actionText.title = "Text"
+        menu.insert_item("@toolbar.path", "tesText", actionText)
+        # rearrange plugin icons
+        actionDot = menu.action("@toolbar.dot_plugin")
+        menu.delete_item("@toolbar.cdot_plugin")
+        menu.insert_item("@toolbar.instance", "dot_plugin", actionDot)
+        actionCircle = menu.action("@toolbar.circle_plugin")
+        menu.delete_item("@toolbar.circle_plugin")
+        menu.insert_item("@toolbar.instance", "circle_plugin", actionCircle)
+        actionAnnulus = menu.action("@toolbar.annulus_plugin")
+        menu.delete_item("@toolbar.annulus_plugin")
+        menu.insert_item("@toolbar.instance", "annulus_plugin", actionAnnulus)
+        actionPie = menu.action("@toolbar.pie_plugin")
+        menu.delete_item("@toolbar.pie_plugin")
+        menu.insert_item("@toolbar.instance", "pie_plugin", actionPie)
+        actionBitmap = menu.action("@toolbar.bitmap_plugin")
+        menu.delete_item("@toolbar.bitmap_plugin")
+        menu.insert_item("@toolbar.instance", "bitmap_plugin", actionBitmap)
+        menu.insert_separator("@toolbar.technology_selector", "tescan_separator")
+        actionOrigin = menu.action("@toolbar.origin_plugin")
+        menu.delete_item("@toolbar.origin_plugin")
+        menu.insert_item("@toolbar.tescan_separator", "origin_plugin", actionOrigin)
+        actionExposure = menu.action("@toolbar.exposure_plugin")
+        menu.delete_item("@toolbar.exposure_plugin")
+        menu.insert_item("@toolbar.tescan_separator", "exposure_plugin", actionExposure)
+
+#layer management
+if pya.Application.instance().get_config("tescan-layers") != "false":
+    if pya.Application.instance().is_editable():
+        #toolbar icons
+        menu.insert_separator("@toolbar.technology_selector", "layer_separator")
+        actionAddLayertb = pya.Action()
+        actionAddLayertb.on_triggered = addLayer
+        actionAddLayertb.icon = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../icons/addLayer.png")
+        actionAddLayertb.title = "New Layer"
+        menu.insert_item("@toolbar.layer_separator", "addLayer", actionAddLayertb)
+        actionRemoveLayer = pya.Action()
+        actionRemoveLayer.on_triggered = removeLayer
+        actionRemoveLayer.icon = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../icons/removeLayer.png")
+        actionRemoveLayer.title = "Delete Layer"
+        menu.insert_item("@toolbar.layer_separator", "removeLayer", actionRemoveLayer)
+        #register menu items
+        menu.delete_item("edit_menu.layer_menu.new_layer")
+        actionAddLayer = pya.Action()
+        actionAddLayer.on_triggered = addLayer
+        actionAddLayer.title = "New Layer"
+        menu.insert_item("edit_menu.layer_menu.clear_layer", "tes_new_layer", actionAddLayer)
+        menu.delete_item("edit_menu.layer_menu.edit_layer")
+        actionEditLayer = pya.Action()
+        actionEditLayer.on_triggered = editLayer
+        actionEditLayer.title = "Edit Layer Specification"
+        menu.insert_item("edit_menu.layer_menu.ops_group", "tes_edit_layer", actionEditLayer)
+    #register layer handlers
+    win = pya.Application.instance().main_window()
+    win.on_view_created(viewCreated)
+</text>
+</klayout-macro>
